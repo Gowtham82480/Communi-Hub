@@ -1,22 +1,26 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Community Crisis Response API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: emergencies
+    description: Emergency report operations
+  - name: volunteers
+    description: Volunteer operations
+  - name: tasks
+    description: Task management
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +28,273 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /emergencies:
+    get:
+      operationId: listEmergencies
+      tags: [emergencies]
+      summary: List all emergencies
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, in_progress, completed]
+        - name: lat
+          in: query
+          schema:
+            type: number
+        - name: lng
+          in: query
+          schema:
+            type: number
+        - name: radius
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of emergencies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Emergency"
+    post:
+      operationId: createEmergency
+      tags: [emergencies]
+      summary: Create emergency report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmergencyRequest"
+      responses:
+        "201":
+          description: Emergency created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Emergency"
+
+  /emergencies/{id}:
+    get:
+      operationId: getEmergency
+      tags: [emergencies]
+      summary: Get emergency by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Emergency details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Emergency"
+    patch:
+      operationId: updateEmergencyStatus
+      tags: [emergencies]
+      summary: Update emergency status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmergencyStatusRequest"
+      responses:
+        "200":
+          description: Updated emergency
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Emergency"
+
+  /volunteers:
+    get:
+      operationId: listVolunteers
+      tags: [volunteers]
+      summary: List volunteers
+      responses:
+        "200":
+          description: List of volunteers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Volunteer"
+    post:
+      operationId: createVolunteer
+      tags: [volunteers]
+      summary: Register as volunteer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVolunteerRequest"
+      responses:
+        "201":
+          description: Volunteer registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Volunteer"
+
+  /volunteers/{id}:
+    get:
+      operationId: getVolunteer
+      tags: [volunteers]
+      summary: Get volunteer by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Volunteer details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Volunteer"
+    patch:
+      operationId: updateVolunteerLocation
+      tags: [volunteers]
+      summary: Update volunteer location
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLocationRequest"
+      responses:
+        "200":
+          description: Volunteer updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Volunteer"
+
+  /volunteers/nearby:
+    get:
+      operationId: getNearbyVolunteers
+      tags: [volunteers]
+      summary: Get volunteers near a location
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: lng
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: radius
+          in: query
+          schema:
+            type: number
+        - name: skill
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Nearby volunteers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VolunteerWithDistance"
+
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: List tasks
+      parameters:
+        - name: volunteerId
+          in: query
+          schema:
+            type: number
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Task"
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Accept emergency task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /tasks/{id}:
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      summary: Update task status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaskRequest"
+      responses:
+        "200":
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +305,262 @@ components:
       required:
         - status
 
+    Emergency:
+      type: object
+      properties:
+        id:
+          type: number
+        reporterName:
+          type: string
+        reporterPhone:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        emergencyType:
+          type: string
+          enum: [flood, fire, medical, rescue]
+        description:
+          type: string
+        status:
+          type: string
+          enum: [pending, in_progress, completed]
+        imageUrl:
+          type: string
+          nullable: true
+        voiceNoteUrl:
+          type: string
+          nullable: true
+        aiVerified:
+          type: boolean
+        aiLabel:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - reporterName
+        - reporterPhone
+        - latitude
+        - longitude
+        - emergencyType
+        - description
+        - status
+        - aiVerified
+        - createdAt
+        - updatedAt
+
+    CreateEmergencyRequest:
+      type: object
+      properties:
+        reporterName:
+          type: string
+        reporterPhone:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        emergencyType:
+          type: string
+          enum: [flood, fire, medical, rescue]
+        description:
+          type: string
+        imageUrl:
+          type: string
+          nullable: true
+        voiceNoteUrl:
+          type: string
+          nullable: true
+      required:
+        - reporterName
+        - reporterPhone
+        - latitude
+        - longitude
+        - emergencyType
+        - description
+
+    UpdateEmergencyStatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, in_progress, completed]
+      required:
+        - status
+
+    Volunteer:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        verificationStatus:
+          type: string
+          enum: [pending, verified, suspicious]
+        isAvailable:
+          type: boolean
+        proofDocumentUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - phone
+        - email
+        - skills
+        - verificationStatus
+        - isAvailable
+        - createdAt
+
+    CreateVolunteerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        proofDocumentUrl:
+          type: string
+          nullable: true
+      required:
+        - name
+        - phone
+        - email
+        - skills
+
+    UpdateLocationRequest:
+      type: object
+      properties:
+        latitude:
+          type: number
+        longitude:
+          type: number
+        isAvailable:
+          type: boolean
+      required:
+        - latitude
+        - longitude
+
+    VolunteerWithDistance:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        verificationStatus:
+          type: string
+          enum: [pending, verified, suspicious]
+        isAvailable:
+          type: boolean
+        proofDocumentUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        distanceKm:
+          type: number
+      required:
+        - id
+        - name
+        - phone
+        - email
+        - skills
+        - verificationStatus
+        - isAvailable
+        - createdAt
+        - distanceKm
+
+    Task:
+      type: object
+      properties:
+        id:
+          type: number
+        emergencyId:
+          type: number
+        volunteerId:
+          type: number
+        status:
+          type: string
+          enum: [active, completed, cancelled]
+        acceptedAt:
+          type: string
+        completedAt:
+          type: string
+          nullable: true
+        emergency:
+          $ref: "#/components/schemas/Emergency"
+      required:
+        - id
+        - emergencyId
+        - volunteerId
+        - status
+        - acceptedAt
+
+    CreateTaskRequest:
+      type: object
+      properties:
+        emergencyId:
+          type: number
+        volunteerId:
+          type: number
+      required:
+        - emergencyId
+        - volunteerId
+
+    UpdateTaskRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [active, completed, cancelled]
+      required:
+        - status

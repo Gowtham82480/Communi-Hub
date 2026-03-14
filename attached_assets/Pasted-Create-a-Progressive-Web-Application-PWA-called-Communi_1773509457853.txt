@@ -1,0 +1,299 @@
+Create a **Progressive Web Application (PWA)** called **Community Crisis Response & Skill-Based Volunteer Grid**.
+
+### Purpose
+
+The platform allows citizens to report emergencies and automatically connects them with nearby volunteers based on **verified skills and GPS location**.
+The system must work **even when internet connectivity is unstable**, and volunteers must receive **SMS alerts when emergencies occur nearby**.
+
+---
+
+# Technology Stack
+
+Frontend
+
+* HTML
+* CSS
+* JavaScript
+* Progressive Web App (PWA)
+* Service Workers for offline functionality
+* IndexedDB for offline data storage
+* Web Geolocation API
+* Web Audio API for voice recording
+* Map library (Leaflet.js or Google Maps)
+
+Backend
+
+* Node.js
+* Express.js
+* MongoDB database
+* SMS API integration (such as Twilio)
+
+---
+
+# Application Features
+
+## 1. Home Page
+
+Display:
+
+* Title: Community Crisis Response System
+* Buttons:
+
+  * Report Emergency
+  * Join as Volunteer
+
+Sections:
+
+* Disaster alerts
+* Safety tips
+* Latest emergency updates
+
+After a citizen submits an emergency report, the system should **redirect them back to the Home Page automatically**.
+
+---
+
+# 2. Volunteer Registration Page
+
+Fields:
+
+* Name
+* Phone Number
+* Email
+* Skill selection:
+
+  * Doctor
+  * Driver
+  * Engineer
+  * First Aid
+  * Rescue Worker
+* Upload proof for skill verification (certificate or ID)
+* GPS location detection
+
+AI Verification:
+
+* AI checks uploaded skill proof and volunteer data
+* Volunteer status becomes:
+
+  * Verified
+  * Suspicious
+
+Only **verified volunteers** can accept emergency tasks.
+
+---
+
+# 3. Emergency Report Page
+
+Fields:
+
+* Name
+* Phone
+* Auto-detect GPS location
+* Emergency Type:
+
+  * Flood
+  * Fire
+  * Medical
+  * Rescue
+* Description
+* Upload image
+* Record voice note
+
+Add a **Large Emergency SOS Button**.
+
+When SOS is pressed:
+
+* Capture GPS location immediately
+* Record short voice message
+* Send emergency alert instantly
+* Notify nearby volunteers.
+
+After submission:
+
+* Save emergency report
+* Redirect user to **Home Page**.
+
+---
+
+# 4. Emergency Status Tracking
+
+Each emergency report must have status:
+
+* Pending
+* In Progress
+* Completed
+
+Workflow:
+
+Citizen reports emergency → Status Pending
+Volunteer accepts task → Status In Progress
+Volunteer resolves emergency → Status Completed
+
+Completed emergencies must be saved in history.
+
+---
+
+# 5. Volunteer Dashboard
+
+Each volunteer should have their own dashboard showing:
+
+* Number of emergencies nearby
+* Number of volunteers nearby
+* Active tasks
+* Completed tasks
+* Distance to emergencies
+
+Display section:
+**"People needing help near you"**
+
+Show:
+
+* Emergency type
+* Distance
+* Description
+* Status
+* Voice note playback button
+
+Buttons:
+
+* Accept Task
+* Mark Completed
+
+---
+
+# 6. Skill-Based Volunteer Matching
+
+When an emergency is reported:
+
+The system should:
+
+* Detect emergency type
+* Calculate GPS distance between volunteers and the emergency
+* Find volunteers within **5 km radius**
+* Match volunteers based on required skills
+
+Example:
+Medical emergency → Doctor or First Aid volunteers.
+
+Only those volunteers will see the task.
+
+---
+
+# 7. SMS Notification System
+
+When an emergency is reported:
+
+The backend should:
+
+* Identify nearby volunteers
+* Send **SMS alerts to volunteer phone numbers**
+
+SMS Example:
+
+"Emergency Alert: Medical help needed near your location. Open the app to respond."
+
+Use an SMS API like **Twilio** to send the message.
+
+---
+
+# 8. Voice Note Feature
+
+Emergency reporters can record a voice message explaining the situation.
+
+Volunteers must be able to:
+
+* Play the voice note
+* Replay it
+* Download the audio if needed.
+
+Voice recordings must be stored in the database.
+
+---
+
+# 9. Live Crisis Map
+
+Display a real-time map showing:
+
+* Emergency locations
+* Volunteer locations
+* Hospitals
+* Safe shelters
+
+When volunteers click a marker:
+
+Show:
+
+* Emergency details
+* Voice recording
+* Navigation to the user location.
+
+---
+
+# 10. GPS Location Detection
+
+Use browser Geolocation API to:
+
+* Detect user coordinates
+* Store latitude and longitude
+* Calculate distance between volunteers and emergencies
+
+Volunteers must be able to **see the exact location of the user on the map**.
+
+---
+
+# 11. Offline Mode (Critical)
+
+Implement **full offline capability** using Service Workers.
+
+Features:
+
+* Cache important pages and assets
+* Allow emergency reports while offline
+* Store emergency data in IndexedDB
+* Automatically sync stored reports when internet reconnects.
+
+This ensures the app works even during disasters when network coverage is weak.
+
+---
+
+# 12. AI Verification System
+
+Create simple AI logic to verify both volunteers and emergency reports.
+
+AI should check:
+
+* Description quality
+* GPS accuracy
+* Image presence
+* Voice note availability
+* Volunteer proof documents
+
+AI labels reports as:
+
+* Verified Emergency
+* Suspicious Report
+
+Suspicious reports should be highlighted.
+
+---
+
+# 13. Database Collections (MongoDB)
+
+users
+volunteers
+emergencyReports
+tasks
+voiceNotes
+locations
+
+---
+
+# Final Goal
+
+Build a fully automated disaster response platform where:
+
+* Citizens can report emergencies quickly
+* Verified volunteers receive **skill-based alerts**
+* Volunteers receive **SMS notifications**
+* Volunteers can listen to voice notes and navigate to the user location
+* Emergencies are tracked as **Pending, In Progress, or Completed**
+* The system works **even when the internet is unavailable** using PWA offline technology.
