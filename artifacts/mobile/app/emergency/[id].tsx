@@ -60,12 +60,18 @@ export default function EmergencyDetailScreen() {
 
   const openMaps = () => {
     if (!emergency) return;
-    const url = Platform.OS === 'ios'
-      ? `maps://app?daddr=${emergency.latitude},${emergency.longitude}`
-      : `google.navigation:q=${emergency.latitude},${emergency.longitude}`;
-    Linking.openURL(url).catch(() => {
-      Linking.openURL(`https://maps.google.com/?q=${emergency.latitude},${emergency.longitude}`);
-    });
+    const lat = emergency.latitude;
+    const lng = emergency.longitude;
+    const label = encodeURIComponent(`Emergency #${emergency.id}`);
+    const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined') window.open(googleUrl, '_blank');
+      return;
+    }
+    const nativeUrl = Platform.OS === 'ios'
+      ? `maps://app?daddr=${lat},${lng}&dirflg=d`
+      : `google.navigation:q=${lat},${lng}&mode=d`;
+    Linking.openURL(nativeUrl).catch(() => Linking.openURL(googleUrl));
   };
 
   const handleAccept = async () => {

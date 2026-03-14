@@ -60,7 +60,7 @@ export default function HomeScreen() {
 
   const handleSOS = async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    router.push('/emergency/report');
+    router.push('/emergency/sos');
   };
 
   const activeEmergencies = emergencies.filter(e => e.status !== 'completed').slice(0, 5);

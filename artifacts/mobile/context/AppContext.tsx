@@ -117,8 +117,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const res = await fetch(`${BASE_URL}/volunteers`);
       if (res.ok) {
-        const data = await res.json();
+        const data: Volunteer[] = await res.json();
         setVolunteers(data);
+        const phones = data.filter(v => v.verificationStatus === 'verified' && v.phone).map(v => v.phone);
+        await AsyncStorage.setItem('volunteer_phones', JSON.stringify(phones));
       }
     } catch (e) {
       console.error('Failed to fetch volunteers:', e);
