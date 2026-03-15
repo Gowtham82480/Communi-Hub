@@ -15,6 +15,9 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
+- **expo-audio**: ~1.1.1 (SDK 54 compatible; uses `useAudioRecorder` hook + `RecordingPresets.HIGH_QUALITY`)
+- **expo-document-picker**: ~14.0.8 (for volunteer certification upload)
+- **react-native-maps**: pinned to 1.18.0 (do NOT upgrade — web dynamic import required)
 
 ## Structure
 

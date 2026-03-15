@@ -55,6 +55,7 @@ interface AppContextValue {
   currentVolunteerId: number | null;
   setCurrentVolunteerId: (id: number | null) => void;
   emergencies: Emergency[];
+  myEmergencies: Emergency[];
   volunteers: Volunteer[];
   tasks: Task[];
   isLoading: boolean;
@@ -74,13 +75,19 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [currentVolunteerId, setCurrentVolunteerIdState] = useState<number | null>(null);
   const [emergencies, setEmergencies] = useState<Emergency[]>([]);
+  const [myEmergencyIds, setMyEmergencyIds] = useState<number[]>([]);
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
+  const myEmergencies = emergencies.filter(e => myEmergencyIds.includes(e.id));
+
   useEffect(() => {
     AsyncStorage.getItem('volunteerId').then(id => {
       if (id) setCurrentVolunteerIdState(parseInt(id));
+    });
+    AsyncStorage.getItem('my_emergency_ids').then(ids => {
+      if (ids) setMyEmergencyIds(JSON.parse(ids));
     });
     refreshEmergencies();
     refreshVolunteers();
@@ -149,6 +156,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!res.ok) throw new Error('Failed to create emergency');
     const emergency = await res.json();
     setEmergencies(prev => [emergency, ...prev]);
+    const newIds = [...myEmergencyIds, emergency.id];
+    setMyEmergencyIds(newIds);
+    await AsyncStorage.setItem('my_emergency_ids', JSON.stringify(newIds));
     return emergency;
   };
 
@@ -202,6 +212,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       currentVolunteerId,
       setCurrentVolunteerId,
       emergencies,
+      myEmergencies,
       volunteers,
       tasks,
       isLoading,

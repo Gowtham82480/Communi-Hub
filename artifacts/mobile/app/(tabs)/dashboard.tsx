@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable, FlatList,
-  RefreshControl, useColorScheme, Platform, ActivityIndicator,
+  View, Text, StyleSheet, ScrollView, Pressable,
+  RefreshControl, Platform, ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -13,29 +13,23 @@ import { useApp, Emergency } from '@/context/AppContext';
 import { EmergencyTypeBadge } from '@/components/EmergencyTypeBadge';
 import { StatusBadge } from '@/components/StatusBadge';
 
-const BASE_URL = process.env.EXPO_PUBLIC_DOMAIN
-  ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`
-  : '/api';
-
 function haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+type Filter = 'all' | 'pending' | 'in_progress';
+
 export default function DashboardScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const theme = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const { currentVolunteerId, emergencies, volunteers, tasks, refreshEmergencies, refreshTasks, acceptTask, completeTask } = useApp();
   const [refreshing, setRefreshing] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [nearbyEmergencies, setNearbyEmergencies] = useState<(Emergency & { distanceKm: number })[]>([]);
-  const [nearbyVolunteers, setNearbyVolunteers] = useState(0);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
 
   const isWeb = Platform.OS === 'web';
   const topPad = isWeb ? 67 : insets.top;
@@ -43,43 +37,30 @@ export default function DashboardScreen() {
 
   const myActiveTasks = tasks.filter(t => t.status === 'active');
   const myCompletedTasks = tasks.filter(t => t.status === 'completed');
+  const isMyTask = (eid: number) => tasks.find(t => t.emergencyId === eid && t.status === 'active');
+
+  const activeEmergencies = emergencies
+    .filter(e => e.status !== 'completed')
+    .map(e => ({
+      ...e,
+      distanceKm: userLocation
+        ? haversine(userLocation.lat, userLocation.lng, e.latitude, e.longitude)
+        : null,
+    }))
+    .filter(e => filter === 'all' ? true : e.status === filter)
+    .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
 
   useEffect(() => {
-    getLocation();
+    if (Platform.OS !== 'web') getLocation();
   }, []);
-
-  useEffect(() => {
-    if (userLocation) {
-      const nearby = emergencies
-        .filter(e => e.status !== 'completed')
-        .map(e => ({
-          ...e,
-          distanceKm: haversine(userLocation.lat, userLocation.lng, e.latitude, e.longitude),
-        }))
-        .filter(e => e.distanceKm <= 50)
-        .sort((a, b) => a.distanceKm - b.distanceKm);
-
-      setNearbyEmergencies(nearby);
-
-      const nearVols = volunteers.filter(v => {
-        if (!v.latitude || !v.longitude) return false;
-        return haversine(userLocation.lat, userLocation.lng, v.latitude, v.longitude) <= 10;
-      });
-      setNearbyVolunteers(nearVols.length);
-    }
-  }, [userLocation, emergencies, volunteers]);
 
   const getLocation = async () => {
     try {
-      if (Platform.OS !== 'web') {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') return;
-        const loc = await Location.getCurrentPositionAsync({});
-        setUserLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude });
-      }
-    } catch (e) {
-      console.error('Location error:', e);
-    }
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return;
+      const loc = await Location.getCurrentPositionAsync({});
+      setUserLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude });
+    } catch { }
   };
 
   const handleRefresh = async () => {
@@ -89,10 +70,7 @@ export default function DashboardScreen() {
   };
 
   const handleAccept = async (emergencyId: number) => {
-    if (!currentVolunteerId) {
-      router.push('/volunteer/register');
-      return;
-    }
+    if (!currentVolunteerId) return;
     setActionLoading(emergencyId);
     try {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -109,26 +87,24 @@ export default function DashboardScreen() {
     try {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await completeTask(taskId);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setActionLoading(null);
-    }
+    } catch { } finally { setActionLoading(null); }
   };
-
-  const isMyTask = (emergencyId: number) => tasks.find(t => t.emergencyId === emergencyId && t.status === 'active');
 
   if (!currentVolunteerId) {
     return (
-      <View style={[styles.container, { backgroundColor: '#0A0E1A' }]}>
+      <View style={styles.container}>
         <View style={[styles.header, { paddingTop: topPad + 16 }]}>
           <Text style={styles.headerTitle}>Volunteer Dashboard</Text>
+          <Text style={styles.headerSub}>View & respond to emergency reports</Text>
         </View>
-        <View style={styles.notRegisted}>
-          <MaterialCommunityIcons name="account-heart" size={64} color="#3B82F6" />
-          <Text style={styles.notRegisteredTitle}>Not Registered</Text>
-          <Text style={styles.notRegisteredSub}>Register as a volunteer to accept emergency tasks and help your community</Text>
+        <View style={styles.notRegistered}>
+          <MaterialCommunityIcons name="account-heart-outline" size={72} color="#3B82F6" />
+          <Text style={styles.notRegisteredTitle}>Volunteer Access Required</Text>
+          <Text style={styles.notRegisteredSub}>
+            Register as a verified volunteer to see all emergency reports and receive SMS alerts when people need help.
+          </Text>
           <Pressable style={styles.registerBtn} onPress={() => router.push('/volunteer/register')}>
+            <MaterialCommunityIcons name="account-check" size={18} color="#fff" />
             <Text style={styles.registerBtnText}>Register as Volunteer</Text>
           </Pressable>
         </View>
@@ -137,31 +113,35 @@ export default function DashboardScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: '#0A0E1A' }]}>
+    <View style={styles.container}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: 100 + bottomPad }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#E63946" />}
       >
+        {/* Header */}
         <View style={[styles.header, { paddingTop: topPad + 16 }]}>
-          <Text style={styles.headerTitle}>Dashboard</Text>
-          <Text style={styles.headerSub}>Volunteer ID #{currentVolunteerId}</Text>
+          <View style={styles.headerRow}>
+            <View>
+              <Text style={styles.headerTitle}>Volunteer Dashboard</Text>
+              <Text style={styles.headerSub}>Volunteer ID #{currentVolunteerId}</Text>
+            </View>
+            <Pressable style={styles.mapBtn} onPress={() => router.push('/map')}>
+              <Feather name="map" size={18} color="#fff" />
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.content}>
-          {/* Stats */}
-          <View style={styles.statsGrid}>
+          {/* Stats row */}
+          <View style={styles.statsRow}>
             <View style={[styles.statBox, { backgroundColor: '#E6394622' }]}>
-              <Text style={[styles.statNum, { color: '#E63946' }]}>{nearbyEmergencies.length}</Text>
-              <Text style={styles.statLabel}>Nearby Emergencies</Text>
-            </View>
-            <View style={[styles.statBox, { backgroundColor: '#3B82F622' }]}>
-              <Text style={[styles.statNum, { color: '#3B82F6' }]}>{nearbyVolunteers}</Text>
-              <Text style={styles.statLabel}>Volunteers Near You</Text>
+              <Text style={[styles.statNum, { color: '#E63946' }]}>{emergencies.filter(e => e.status !== 'completed').length}</Text>
+              <Text style={styles.statLabel}>Active Alerts</Text>
             </View>
             <View style={[styles.statBox, { backgroundColor: '#F59E0B22' }]}>
               <Text style={[styles.statNum, { color: '#F59E0B' }]}>{myActiveTasks.length}</Text>
-              <Text style={styles.statLabel}>Active Tasks</Text>
+              <Text style={styles.statLabel}>My Tasks</Text>
             </View>
             <View style={[styles.statBox, { backgroundColor: '#10B98122' }]}>
               <Text style={[styles.statNum, { color: '#10B981' }]}>{myCompletedTasks.length}</Text>
@@ -169,7 +149,7 @@ export default function DashboardScreen() {
             </View>
           </View>
 
-          {/* Active Tasks */}
+          {/* My active tasks */}
           {myActiveTasks.length > 0 && (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>My Active Tasks</Text>
@@ -181,21 +161,17 @@ export default function DashboardScreen() {
                         <EmergencyTypeBadge type={task.emergency.emergencyType} />
                         <StatusBadge status="in_progress" size="sm" />
                       </View>
-                      <Text style={styles.taskDesc}>{task.emergency.description}</Text>
+                      <Text style={styles.taskDesc} numberOfLines={2}>{task.emergency.description}</Text>
                       <View style={styles.taskMeta}>
-                        <Feather name="map-pin" size={12} color="#8B9BB4" />
+                        <Feather name="user" size={12} color="#8B9BB4" />
                         <Text style={styles.taskMetaText}>{task.emergency.reporterName}</Text>
+                        <Feather name="phone" size={12} color="#8B9BB4" />
+                        <Text style={styles.taskMetaText}>{task.emergency.reporterPhone}</Text>
                       </View>
                     </>
                   )}
-                  <Pressable
-                    style={styles.completeBtn}
-                    onPress={() => handleComplete(task.id)}
-                    disabled={actionLoading === task.id}
-                  >
-                    {actionLoading === task.id ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
+                  <Pressable style={styles.completeBtn} onPress={() => handleComplete(task.id)} disabled={actionLoading === task.id}>
+                    {actionLoading === task.id ? <ActivityIndicator size="small" color="#fff" /> : (
                       <>
                         <Feather name="check-circle" size={16} color="#fff" />
                         <Text style={styles.completeBtnText}>Mark Completed</Text>
@@ -207,59 +183,70 @@ export default function DashboardScreen() {
             </View>
           )}
 
-          {/* People Needing Help */}
+          {/* All emergency reports section */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>People Needing Help Near You</Text>
-            {nearbyEmergencies.length === 0 ? (
-              <View style={styles.emptyNearby}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Emergency Reports</Text>
+              <View style={styles.filterRow}>
+                {(['all', 'pending', 'in_progress'] as Filter[]).map(f => (
+                  <Pressable key={f} style={[styles.chip, filter === f && styles.chipActive]} onPress={() => setFilter(f)}>
+                    <Text style={[styles.chipText, filter === f && styles.chipTextActive]}>{f === 'all' ? 'All' : f === 'pending' ? 'New' : 'Active'}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            {activeEmergencies.length === 0 ? (
+              <View style={styles.emptyBox}>
                 <MaterialCommunityIcons name="map-marker-check" size={40} color={Colors.status.completed} />
-                <Text style={styles.emptyNearbyText}>No emergencies nearby</Text>
+                <Text style={styles.emptyText}>No emergency reports</Text>
               </View>
             ) : (
-              nearbyEmergencies.map(emergency => {
-                const existingTask = isMyTask(emergency.id);
+              activeEmergencies.map(emergency => {
+                const myTask = isMyTask(emergency.id);
                 return (
-                  <View key={emergency.id} style={styles.nearbyCard}>
-                    <View style={styles.nearbyHeader}>
-                      <EmergencyTypeBadge type={emergency.emergencyType} />
-                      <View style={styles.distanceBadge}>
-                        <Feather name="navigation" size={12} color="#10B981" />
-                        <Text style={styles.distanceText}>{emergency.distanceKm.toFixed(1)} km</Text>
+                  <View key={emergency.id} style={[styles.reportCard, myTask && styles.reportCardAccepted]}>
+                    <Pressable onPress={() => router.push({ pathname: '/emergency/[id]', params: { id: String(emergency.id) } })}>
+                      <View style={styles.reportCardHeader}>
+                        <EmergencyTypeBadge type={emergency.emergencyType} />
+                        <View style={styles.reportCardRight}>
+                          {emergency.distanceKm !== null && (
+                            <View style={styles.distBadge}>
+                              <Feather name="navigation" size={11} color="#10B981" />
+                              <Text style={styles.distText}>{emergency.distanceKm.toFixed(1)} km</Text>
+                            </View>
+                          )}
+                          <StatusBadge status={emergency.status} size="sm" />
+                        </View>
                       </View>
-                    </View>
+                      <Text style={styles.reportDesc} numberOfLines={2}>{emergency.description}</Text>
+                      <View style={styles.reportMeta}>
+                        <Feather name="user" size={11} color="#8B9BB4" />
+                        <Text style={styles.reportMetaText}>{emergency.reporterName}</Text>
+                        <Feather name="phone" size={11} color="#8B9BB4" />
+                        <Text style={styles.reportMetaText}>{emergency.reporterPhone}</Text>
+                        {emergency.aiVerified && (
+                          <View style={styles.verifiedBadge}>
+                            <MaterialCommunityIcons name="shield-check" size={11} color="#10B981" />
+                            <Text style={styles.verifiedText}>Verified</Text>
+                          </View>
+                        )}
+                      </View>
+                    </Pressable>
 
-                    <Text style={styles.nearbyDesc} numberOfLines={2}>{emergency.description}</Text>
-
-                    <View style={styles.nearbyMeta}>
-                      <Feather name="user" size={12} color="#8B9BB4" />
-                      <Text style={styles.nearbyMetaText}>{emergency.reporterName}</Text>
-                      <Feather name="phone" size={12} color="#8B9BB4" />
-                      <Text style={styles.nearbyMetaText}>{emergency.reporterPhone}</Text>
-                    </View>
-
-                    <StatusBadge status={emergency.status} size="sm" />
-
-                    {!existingTask && emergency.status !== 'completed' && (
-                      <Pressable
-                        style={styles.acceptBtn}
-                        onPress={() => handleAccept(emergency.id)}
-                        disabled={actionLoading === emergency.id}
-                      >
-                        {actionLoading === emergency.id ? (
-                          <ActivityIndicator size="small" color="#fff" />
-                        ) : (
+                    {!myTask ? (
+                      <Pressable style={styles.acceptBtn} onPress={() => handleAccept(emergency.id)} disabled={actionLoading === emergency.id}>
+                        {actionLoading === emergency.id ? <ActivityIndicator size="small" color="#fff" /> : (
                           <>
-                            <Feather name="check" size={16} color="#fff" />
+                            <Feather name="check" size={15} color="#fff" />
                             <Text style={styles.acceptBtnText}>Accept Task</Text>
                           </>
                         )}
                       </Pressable>
-                    )}
-
-                    {existingTask && (
-                      <View style={styles.taskTaken}>
+                    ) : (
+                      <View style={styles.acceptedRow}>
                         <Feather name="check-circle" size={14} color="#10B981" />
-                        <Text style={styles.taskTakenText}>Task Accepted</Text>
+                        <Text style={styles.acceptedText}>You are responding</Text>
                       </View>
                     )}
                   </View>
@@ -274,211 +261,52 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    backgroundColor: '#111827',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1F2A3A',
-  },
-  headerTitle: {
-    fontSize: 26,
-    fontFamily: 'Inter_700Bold',
-    color: '#F0F4FF',
-  },
-  headerSub: {
-    fontSize: 13,
-    fontFamily: 'Inter_400Regular',
-    color: '#8B9BB4',
-    marginTop: 2,
-  },
+  container: { flex: 1, backgroundColor: '#0A0E1A' },
+  header: { paddingHorizontal: 20, paddingBottom: 16, backgroundColor: '#111827', borderBottomWidth: 1, borderBottomColor: '#1F2A3A' },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerTitle: { fontSize: 24, fontFamily: 'Inter_700Bold', color: '#F0F4FF' },
+  headerSub: { fontSize: 13, fontFamily: 'Inter_400Regular', color: '#8B9BB4', marginTop: 2 },
+  mapBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#1F2A3A', alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16 },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 24,
-  },
-  statBox: {
-    flex: 1,
-    minWidth: '45%',
-    borderRadius: 14,
-    padding: 16,
-  },
-  statNum: {
-    fontSize: 28,
-    fontFamily: 'Inter_700Bold',
-  },
-  statLabel: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    color: '#8B9BB4',
-    marginTop: 4,
-  },
-  section: { marginBottom: 24 },
-  sectionTitle: {
-    fontSize: 18,
-    fontFamily: 'Inter_700Bold',
-    color: '#F0F4FF',
-    marginBottom: 12,
-  },
-  taskCard: {
-    backgroundColor: '#111827',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#1F2A3A',
-    gap: 10,
-    marginBottom: 10,
-  },
-  taskHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  taskDesc: {
-    fontSize: 14,
-    fontFamily: 'Inter_400Regular',
-    color: '#F0F4FF',
-    lineHeight: 20,
-  },
-  taskMeta: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  taskMetaText: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    color: '#8B9BB4',
-  },
-  completeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#10B981',
-    borderRadius: 10,
-    paddingVertical: 12,
-    marginTop: 4,
-  },
-  completeBtnText: {
-    fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#fff',
-  },
-  emptyNearby: {
-    alignItems: 'center',
-    paddingVertical: 32,
-    gap: 10,
-    backgroundColor: '#111827',
-    borderRadius: 14,
-  },
-  emptyNearbyText: {
-    fontSize: 15,
-    fontFamily: 'Inter_500Medium',
-    color: '#8B9BB4',
-  },
-  nearbyCard: {
-    backgroundColor: '#111827',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#1F2A3A',
-    gap: 10,
-    marginBottom: 10,
-  },
-  nearbyHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  distanceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#10B98122',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  distanceText: {
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#10B981',
-  },
-  nearbyDesc: {
-    fontSize: 14,
-    fontFamily: 'Inter_400Regular',
-    color: '#F0F4FF',
-    lineHeight: 20,
-  },
-  nearbyMeta: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    flexWrap: 'wrap',
-  },
-  nearbyMetaText: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    color: '#8B9BB4',
-  },
-  acceptBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#E63946',
-    borderRadius: 10,
-    paddingVertical: 12,
-  },
-  acceptBtnText: {
-    fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#fff',
-  },
-  taskTaken: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#10B98122',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-  },
-  taskTakenText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    color: '#10B981',
-  },
-  notRegisted: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 32,
-    gap: 12,
-  },
-  notRegisteredTitle: {
-    fontSize: 22,
-    fontFamily: 'Inter_700Bold',
-    color: '#F0F4FF',
-  },
-  notRegisteredSub: {
-    fontSize: 15,
-    fontFamily: 'Inter_400Regular',
-    color: '#8B9BB4',
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  registerBtn: {
-    backgroundColor: '#3B82F6',
-    paddingHorizontal: 28,
-    paddingVertical: 14,
-    borderRadius: 14,
-    marginTop: 8,
-  },
-  registerBtnText: {
-    fontSize: 16,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#fff',
-  },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+  statBox: { flex: 1, borderRadius: 14, padding: 14 },
+  statNum: { fontSize: 26, fontFamily: 'Inter_700Bold' },
+  statLabel: { fontSize: 11, fontFamily: 'Inter_400Regular', color: '#8B9BB4', marginTop: 2 },
+  section: { marginBottom: 20 },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 8 },
+  sectionTitle: { fontSize: 18, fontFamily: 'Inter_700Bold', color: '#F0F4FF' },
+  filterRow: { flexDirection: 'row', gap: 6 },
+  chip: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 16, backgroundColor: '#1F2A3A' },
+  chipActive: { backgroundColor: '#E6394622', borderWidth: 1, borderColor: '#E6394444' },
+  chipText: { fontSize: 12, fontFamily: 'Inter_500Medium', color: '#8B9BB4' },
+  chipTextActive: { color: '#E63946' },
+  taskCard: { backgroundColor: '#111827', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#F59E0B44', gap: 8, marginBottom: 10 },
+  taskHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  taskDesc: { fontSize: 14, fontFamily: 'Inter_400Regular', color: '#F0F4FF', lineHeight: 20 },
+  taskMeta: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+  taskMetaText: { fontSize: 12, fontFamily: 'Inter_400Regular', color: '#8B9BB4' },
+  completeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#10B981', borderRadius: 10, paddingVertical: 11 },
+  completeBtnText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: '#fff' },
+  emptyBox: { alignItems: 'center', paddingVertical: 32, gap: 10, backgroundColor: '#111827', borderRadius: 14 },
+  emptyText: { fontSize: 15, fontFamily: 'Inter_500Medium', color: '#8B9BB4' },
+  reportCard: { backgroundColor: '#111827', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#1F2A3A', gap: 10, marginBottom: 10 },
+  reportCardAccepted: { borderColor: '#10B98155' },
+  reportCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  reportCardRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  distBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#10B98122', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 8 },
+  distText: { fontSize: 11, fontFamily: 'Inter_600SemiBold', color: '#10B981' },
+  reportDesc: { fontSize: 14, fontFamily: 'Inter_400Regular', color: '#F0F4FF', lineHeight: 20 },
+  reportMeta: { flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' },
+  reportMetaText: { fontSize: 11, fontFamily: 'Inter_400Regular', color: '#8B9BB4' },
+  verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#10B98122', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
+  verifiedText: { fontSize: 10, fontFamily: 'Inter_600SemiBold', color: '#10B981' },
+  acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#E63946', borderRadius: 10, paddingVertical: 11 },
+  acceptBtnText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: '#fff' },
+  acceptedRow: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#10B98122', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, alignSelf: 'flex-start' },
+  acceptedText: { fontSize: 12, fontFamily: 'Inter_500Medium', color: '#10B981' },
+  notRegistered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
+  notRegisteredTitle: { fontSize: 22, fontFamily: 'Inter_700Bold', color: '#F0F4FF' },
+  notRegisteredSub: { fontSize: 15, fontFamily: 'Inter_400Regular', color: '#8B9BB4', textAlign: 'center', lineHeight: 22 },
+  registerBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#3B82F6', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 14, marginTop: 4 },
+  registerBtnText: { fontSize: 16, fontFamily: 'Inter_600SemiBold', color: '#fff' },
 });
